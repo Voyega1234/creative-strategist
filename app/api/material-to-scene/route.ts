@@ -1,14 +1,13 @@
-import { isPhotostockImageModel, MAX_PRODUCT_REFERENCES } from "@/lib/images/photostock"
+import { DEFAULT_PHOTOSTOCK_IMAGE_MODEL, isPhotostockImageModel, MAX_PRODUCT_REFERENCES } from "@/lib/images/photostock"
 import { NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { getSupabase } from "@/lib/supabase/server"
-import { OPENROUTER_IMAGE_MODEL, openRouterGenerateContent } from "@/lib/openrouter"
+import { openRouterGenerateContent } from "@/lib/openrouter"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 180
 
 const ANALYSIS_MODEL = "gemini-3.1-pro-preview"
-const IMAGE_MODEL = OPENROUTER_IMAGE_MODEL
 const STORAGE_BUCKET = "ads-creative-image"
 const GENERATED_IMAGE_COUNT = 4
 const ANALYSIS_CACHE_PREFIX = "generated/material-to-scene-analysis-cache"
@@ -410,7 +409,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
     const action = typeof body.action === "string" ? body.action : "generate"
-    const imageModel = body.model === undefined ? IMAGE_MODEL : body.model
+    const imageModel = body.model === undefined ? DEFAULT_PHOTOSTOCK_IMAGE_MODEL : body.model
 
     if (!isPhotostockImageModel(imageModel)) {
       return NextResponse.json({ success: false, error: "Unsupported Photostock image model" }, { status: 400 })
@@ -486,7 +485,13 @@ export async function POST(request: Request) {
         : "auto"
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : ""
     const aspectRatioInput = typeof body.aspect_ratio === "string" ? body.aspect_ratio.trim() : "1:1"
-    const imageSize = typeof body.image_size === "string" ? body.image_size.trim() : "1K"
+    const imageSize = typeof body.image_size === "string"
+      ? body.image_size.trim()
+      : imageModel === DEFAULT_PHOTOSTOCK_IMAGE_MODEL ? "2K" : "1K"
+
+    if (!["1K", "2K", "4K"].includes(imageSize)) {
+      return NextResponse.json({ success: false, error: "image_size must be 1K, 2K, or 4K" }, { status: 400 })
+    }
 
     if (!referenceImageBase64 && referenceImageUrls.length === 0) {
       return NextResponse.json(

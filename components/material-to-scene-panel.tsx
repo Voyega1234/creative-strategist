@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { downloadImageFromUrl, downloadImagesFromUrls, uploadDataUrlToImageStorage, uploadFileToImageStorage } from "@/lib/images/client"
 import {
+  DEFAULT_PHOTOSTOCK_IMAGE_MODEL,
   isPhotostockImageModel,
   MAX_PRODUCT_REFERENCES,
   PHOTOSTOCK_IMAGE_MODELS,
@@ -38,7 +39,7 @@ import {
 
 type Preset = "Ad Creative" | "E-commerce Product Shot" | "Interior & Material" | "Social Media Content"
 type AspectRatio = "1:1" | "2:3" | "3:2" | "3:4" | "4:3" | "9:16" | "16:9" | "21:9"
-type ImageSize = "1K" | "2K" | "4K"
+type ImageSize = "2K" | "4K"
 type PhotographyStyle =
   | "auto"
   | "clean-white"
@@ -53,7 +54,7 @@ type PhotographyStyle =
   | "pop-color"
 
 const DEFAULT_PRESET: Preset = "Ad Creative"
-const DEFAULT_IMAGE_SIZE: ImageSize = "1K"
+const DEFAULT_IMAGE_SIZE: ImageSize = "2K"
 
 const ASPECT_RATIOS: AspectRatio[] = ["1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9"]
 const MAX_SCENE_REFERENCES = 3
@@ -135,7 +136,8 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
   const [prompt, setPrompt] = useState("")
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1")
   const [photographyStyle, setPhotographyStyle] = useState<PhotographyStyle>("auto")
-  const [imageModel, setImageModel] = useState<PhotostockImageModel>(PHOTOSTOCK_IMAGE_MODELS[0])
+  const [imageModel, setImageModel] = useState<PhotostockImageModel>(DEFAULT_PHOTOSTOCK_IMAGE_MODEL)
+  const [imageSize, setImageSize] = useState<ImageSize>(DEFAULT_IMAGE_SIZE)
   const [generatedImageUrls, setGeneratedImageUrls] = useState<string[]>([])
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
@@ -175,6 +177,8 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
 
   const currentImageUrl = generatedImageUrls[selectedImageIndex] || ""
   const hasOutput = generatedImageUrls.length > 0
+  const supportsResolution = imageModel === DEFAULT_PHOTOSTOCK_IMAGE_MODEL
+  const generationImageSize = supportsResolution ? imageSize : "1K"
 
   // Edit only the selected image with Gemini; append the result as a NEW image.
   const handleEditCurrentScene = async () => {
@@ -254,7 +258,7 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
             aspectRatio,
             photographyStyle,
             preset: DEFAULT_PRESET,
-            imageSize: DEFAULT_IMAGE_SIZE,
+            imageSize: generationImageSize,
           },
         }),
       })
@@ -270,6 +274,7 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
 
     const savedAspectRatio = session.metadata.aspectRatio
     const savedPhotographyStyle = session.metadata.photographyStyle
+    setImageSize(session.metadata.imageSize === "4K" ? "4K" : DEFAULT_IMAGE_SIZE)
 
     if (isPhotostockImageModel(session.model)) {
       setImageModel(session.model)
@@ -385,7 +390,7 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
           prompt: prompt.trim(),
           aspect_ratio: aspectRatio,
           photography_style: photographyStyle,
-          image_size: DEFAULT_IMAGE_SIZE,
+          image_size: generationImageSize,
         }),
       })
 
@@ -740,6 +745,27 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
                   </Select>
                 </div>
 
+                {supportsResolution && (
+                  <div className="space-y-2.5">
+                    <label htmlFor="photostock-image-size" className="text-sm font-medium text-slate-900">
+                      Resolution
+                    </label>
+                    <Select
+                      value={imageSize}
+                      onValueChange={(value) => setImageSize(value as ImageSize)}
+                      disabled={isGenerating}
+                    >
+                      <SelectTrigger id="photostock-image-size" className="h-11 rounded-2xl border-slate-200 bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2K">2K</SelectItem>
+                        <SelectItem value="4K">4K</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
                 <div className="space-y-2.5">
                   <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
                     <ImageIcon className="h-3.5 w-3.5 text-slate-700" />
@@ -785,6 +811,12 @@ export function MaterialToScenePanel({ clientName, productFocus }: MaterialToSce
                 <div className="rounded-[20px] bg-slate-50 px-3.5 py-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Current setup</p>
                   <div className="mt-2.5 space-y-1.5 text-sm text-slate-600">
+                    {supportsResolution && (
+                      <div className="flex items-center justify-between gap-3">
+                        <span>Resolution</span>
+                        <span className="font-medium text-slate-900">{imageSize}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-3">
                       <span>Aspect ratio</span>
                       <span className="font-medium text-slate-900">{aspectRatio}</span>
